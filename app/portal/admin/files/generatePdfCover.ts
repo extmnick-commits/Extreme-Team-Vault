@@ -2,21 +2,10 @@
 
 const MAX_COVER_WIDTH = 1200
 
-let workerReady: Promise<void> | null = null
-
-async function ensurePdfWorker() {
-  if (!workerReady) {
-    workerReady = (async () => {
-      const pdfjs = await import('pdfjs-dist')
-      pdfjs.GlobalWorkerOptions.workerSrc = `https://cdn.jsdelivr.net/npm/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`
-    })()
-  }
-  await workerReady
-}
+import { loadPdfJs } from '@/lib/pdfjsWorker'
 
 export async function renderPdfCover(source: File | ArrayBuffer): Promise<Blob> {
-  await ensurePdfWorker()
-  const pdfjs = await import('pdfjs-dist')
+  const pdfjs = await loadPdfJs()
 
   const data = source instanceof File ? await source.arrayBuffer() : source.slice(0)
   const loadingTask = pdfjs.getDocument({ data })

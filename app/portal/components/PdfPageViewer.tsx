@@ -3,19 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, Loader2 } from 'lucide-react'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
-
-let workerReady: Promise<void> | null = null
-
-async function loadPdfjs() {
-  const pdfjs = await import('pdfjs-dist')
-  if (!workerReady) {
-    workerReady = Promise.resolve().then(() => {
-      pdfjs.GlobalWorkerOptions.workerSrc = `https://cdn.jsdelivr.net/npm/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`
-    })
-  }
-  await workerReady
-  return pdfjs
-}
+import { loadPdfJs as loadPdfjs } from '@/lib/pdfjsWorker'
 
 export default function PdfPageViewer({
   src,

@@ -14,7 +14,7 @@ function contentSecurityPolicy(): string {
     "connect-src 'self' https://*.bunnycdn.com https://video.bunnycdn.com https://*.b-cdn.net https://*.zoom.us wss://*.zoom.us https://*.blob.vercel-storage.com",
     "media-src 'self' blob: https://*.b-cdn.net https://*.mediadelivery.net https://*.bunnycdn.com",
     "frame-src 'self' https://*.whereby.com https://zoom.us https://*.zoom.us https://player.mediadelivery.net https://iframe.mediadelivery.net",
-    "worker-src 'self' blob: https://cdn.jsdelivr.net",
+    "worker-src 'self' blob:",
   ]
   return directives.join('; ')
 }
