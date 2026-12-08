@@ -17,7 +17,7 @@ import {
   generateCoverFromPdfFile,
   usePdfCoverRevoke,
 } from './usePdfCoverGeneration'
-import { useBlobUpload, validateFile } from './useBlobUpload'
+import { useBunnyUpload, validateFile } from './useBunnyUpload'
 
 type QueueStatus = 'pending' | 'uploading' | 'processing' | 'done' | 'error'
 
@@ -37,13 +37,11 @@ type QueueItem = {
 export default function UploadPanel({
   library,
   sections,
-  blobAccess,
 }: {
   library: Library
   sections: GroupOption[]
-  blobAccess: 'public' | 'private'
 }) {
-  const uploadBlob = useBlobUpload(library, blobAccess)
+  const uploadToStaging = useBunnyUpload(library)
   const inputRef = useRef<HTMLInputElement>(null)
   const [queue, setQueue] = useState<QueueItem[]>([])
   const [sectionId, setSectionId] = useState<string>('')
@@ -143,12 +141,14 @@ export default function UploadPanel({
   async function uploadOne(item: QueueItem) {
     patch(item.key, { status: 'uploading', progress: 0, error: undefined })
     try {
-      const blobUrl = await uploadBlob(item.file, (progress) => patch(item.key, { progress }))
+      const stagingName = await uploadToStaging(item.file, (progress) =>
+        patch(item.key, { progress }),
+      )
 
       patch(item.key, { status: 'processing', progress: 100 })
       const result = await finalizeUpload({
         library,
-        blobUrl,
+        stagingName,
         originalName: item.file.name,
         title: item.title,
         sectionId: sectionId || null,

@@ -2,19 +2,20 @@
 
 import { randomUUID } from 'node:crypto'
 import { revalidatePath, updateTag } from 'next/cache'
-import { del, get } from '@vercel/blob'
 import { requireAdmin } from '@/app/lib/session'
-import { getBlobAccess } from '@/lib/blobAccess'
 import {
   MANIFEST_NAME,
   deleteObject,
+  deleteStagingObject,
   formatTitle,
   isTopLevelSection,
   libraryTag,
   listObjects,
   nextOrder,
+  parseStagingObjectName,
   putObject,
   readManifest,
+  readStagingObject,
   sanitizeFileName,
   uniqueFileName,
   writeManifest,
@@ -31,7 +32,6 @@ import {
   isDocumentCoverObjectName,
 } from '@/lib/documentCovers'
 import {
-  BLOB_STAGING_PREFIX,
   isLibrary,
   isPdfLibrary,
   type ActionResult,
@@ -158,52 +158,45 @@ function resolveParentId(manifest: LibraryManifest, parentId: unknown): string |
   return parentId
 }
 
-function assertStagingUrl(blobUrl: unknown): asserts blobUrl is string {
-  let url: URL
-  try {
-    url = new URL(String(blobUrl))
-  } catch {
-    throw new ValidationError('Invalid upload URL.')
+function assertStagingName(
+  library: Library,
+  stagingName: unknown,
+): asserts stagingName is string {
+  if (typeof stagingName !== 'string' || stagingName.length === 0) {
+    throw new ValidationError('Invalid staging reference.')
   }
-  if (
-    url.protocol !== 'https:' ||
-    !url.hostname.endsWith('.blob.vercel-storage.com') ||
-    !url.pathname.startsWith(`/${BLOB_STAGING_PREFIX}`)
-  ) {
-    throw new ValidationError('Invalid upload URL.')
+  const parsed = parseStagingObjectName(stagingName)
+  if (!parsed || parsed.library !== library) {
+    throw new ValidationError('Invalid staging reference.')
   }
 }
 
 /**
- * Copies a client-uploaded staging blob into Bunny Storage under a unique,
- * sanitized name, then removes the staging blob. Returns the stored name.
+ * Copies a staged Bunny object into the library folder under a unique sanitized
+ * name, then removes the staging object. Returns the stored name.
  */
-async function ingestStagedBlob(
+async function ingestStagedUpload(
   library: Library,
-  blobUrl: unknown,
+  stagingName: unknown,
   originalName: string,
 ): Promise<string> {
-  assertStagingUrl(blobUrl)
+  assertStagingName(library, stagingName)
 
   try {
-    const blob = await get(blobUrl, { access: getBlobAccess(), useCache: false })
-    if (!blob || blob.statusCode !== 200) {
-      throw new ValidationError('Uploaded file could not be found. Please try again.')
-    }
-
+    const staged = await readStagingObject(stagingName)
     const existing = new Set(
       (await listObjects(library, { fresh: true })).map((o) => o.ObjectName),
     )
     const name = uniqueFileName(sanitizeFileName(originalName), existing)
 
-    await putObject(library, name, blob.stream, {
-      size: blob.blob.size,
-      contentType: blob.blob.contentType,
+    await putObject(library, name, new Uint8Array(staged.body), {
+      size: staged.body.byteLength,
+      contentType: staged.contentType,
     })
     return name
   } finally {
-    await del(blobUrl).catch((error) =>
-      console.error('[admin/files] Failed to delete staging blob', error),
+    await deleteStagingObject(stagingName).catch((error) =>
+      console.error('[admin/files] Failed to delete staging object', error),
     )
   }
 }
@@ -218,7 +211,7 @@ export type FinalizeUploadResult =
 
 export async function finalizeUpload(input: {
   library: Library
-  blobUrl: string
+  stagingName: string
   originalName: string
   title?: string
   sectionId?: string | null
@@ -227,7 +220,7 @@ export async function finalizeUpload(input: {
     await requireAdmin()
     if (!isLibrary(input.library)) throw new ValidationError('Unknown library.')
     const library = input.library
-    const name = await ingestStagedBlob(library, input.blobUrl, input.originalName)
+    const name = await ingestStagedUpload(library, input.stagingName, input.originalName)
 
     await updateManifest(library, (manifest) => {
       const sectionId = resolveSectionId(manifest, input.sectionId)
@@ -260,7 +253,7 @@ export type ReplaceFileResult = { ok: true; name: string } | { ok: false; error:
 export async function replaceFile(input: {
   library: Library
   name: string
-  blobUrl: string
+  stagingName: string
   originalName: string
 }): Promise<ReplaceFileResult> {
   try {
@@ -275,7 +268,7 @@ export async function replaceFile(input: {
       throw new ValidationError('The file you are replacing no longer exists.')
     }
 
-    const newName = await ingestStagedBlob(library, input.blobUrl, input.originalName)
+    const newName = await ingestStagedUpload(library, input.stagingName, input.originalName)
 
     const manifest = await readManifest(library, { fresh: true })
     const oldEntry = manifest.files[oldName]

@@ -32,7 +32,8 @@ export const ACCEPT_ATTRIBUTE: Record<Library, string> = {
 
 export const MAX_UPLOAD_BYTES = 500 * 1024 * 1024
 
-export const BLOB_STAGING_PREFIX = 'bunny-staging/'
+/** Top-level Bunny Storage folder for short-lived admin uploads before finalize. */
+export const BUNNY_STAGING_FOLDER = 'bunny-staging'
 
 export type BunnyFile = {
   id: string

@@ -1,6 +1,6 @@
 # Firestore for member presence and history
 
-Member heartbeats and playback history live in Cloud Firestore. Admin upload staging still uses Vercel Blob. Media stays on Bunny.
+Member heartbeats and playback history live in Cloud Firestore. Admin uploads and media files use Bunny Storage and Bunny Stream.
 
 ## Database
 
@@ -21,8 +21,6 @@ Set one of these on Vercel for Production and Preview. Do not commit them and do
 - `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, and `FIREBASE_PRIVATE_KEY`
 
 Optional: `FIREBASE_FIRESTORE_DATABASE_ID` (defaults to `vault`).
-
-`BLOB_READ_WRITE_TOKEN` stays for admin upload staging.
 
 ## Deploy rules and indexes
 

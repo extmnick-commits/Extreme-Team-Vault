@@ -39,13 +39,11 @@ export default function VideoManager({
   view,
   customCategories,
   documentsView,
-  blobAccess,
   videoAttachments,
 }: {
   view: VideoView
   customCategories: CustomVideoCategory[]
   documentsView: LibraryView
-  blobAccess: 'public' | 'private'
   videoAttachments: Record<string, VideoAttachmentEntry[]>
 }) {
   const categoryIds = allManagerCategoryIds(customCategories)
@@ -76,7 +74,6 @@ export default function VideoManager({
           customCategories={customCategories}
           categoryIds={categoryIds}
           documentsView={documentsView}
-          blobAccess={blobAccess}
           videoAttachments={videoAttachments}
         />
       ))}
@@ -88,7 +85,6 @@ export default function VideoManager({
           customCategories={customCategories}
           categoryIds={categoryIds}
           documentsView={documentsView}
-          blobAccess={blobAccess}
           videoAttachments={videoAttachments}
         />
       )}
@@ -103,7 +99,6 @@ function VideoGroup({
   customCategories,
   categoryIds,
   documentsView,
-  blobAccess,
   videoAttachments,
 }: {
   title: string
@@ -112,7 +107,6 @@ function VideoGroup({
   customCategories: CustomVideoCategory[]
   categoryIds: VideoCategory[]
   documentsView: LibraryView
-  blobAccess: 'public' | 'private'
   videoAttachments: Record<string, VideoAttachmentEntry[]>
 }) {
   return (
@@ -134,7 +128,6 @@ function VideoGroup({
               customCategories={customCategories}
               categoryIds={categoryIds}
               documentsView={documentsView}
-              blobAccess={blobAccess}
               attachments={videoAttachments[video.id] ?? []}
             />
           ))}
@@ -149,14 +142,12 @@ function VideoRow({
   customCategories,
   categoryIds,
   documentsView,
-  blobAccess,
   attachments,
 }: {
   video: AdminVideo
   customCategories: CustomVideoCategory[]
   categoryIds: VideoCategory[]
   documentsView: LibraryView
-  blobAccess: 'public' | 'private'
   attachments: VideoAttachmentEntry[]
 }) {
   const [title, setTitle] = useState(video.title)
@@ -268,7 +259,6 @@ function VideoRow({
           videoId={video.id}
           attachments={attachments}
           documentsView={documentsView}
-          blobAccess={blobAccess}
         />
         <ErrorText error={error} />
         {dirty && (

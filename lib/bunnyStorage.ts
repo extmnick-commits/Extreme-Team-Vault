@@ -1,11 +1,20 @@
 import 'server-only'
+import { randomUUID } from 'node:crypto'
 import { bunnyDateToIso, parseBunnyDate } from './bunnyDates'
 import {
   documentCoverCdnUrl,
   encodeBunnyObjectPath,
   isDocumentCoverObjectName,
 } from './documentCovers'
-import { isPdfLibrary, type Library, type LibraryFile, type LibraryGroup, type LibraryView } from './libraryTypes'
+import {
+  BUNNY_STAGING_FOLDER,
+  isLibrary,
+  isPdfLibrary,
+  type Library,
+  type LibraryFile,
+  type LibraryGroup,
+  type LibraryView,
+} from './libraryTypes'
 import {
   normalizeEntry,
   nextPlacementOrder,
@@ -232,6 +241,102 @@ export async function deleteObject(library: Library, name: string): Promise<void
   if (!response.ok && response.status !== 404) {
     throw new BunnyStorageError(
       `Failed to delete "${library}/${name}": ${response.status} ${response.statusText}`,
+    )
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Staging uploads (admin finalize copies into a library folder)
+// ---------------------------------------------------------------------------
+
+const STAGING_NAME_DELIM = '::'
+
+function stagingObjectUrl(config: BunnyConfig, name: string): string {
+  return `${config.baseUrl}/${BUNNY_STAGING_FOLDER}/${encodeBunnyObjectPath(name)}`
+}
+
+export function createStagingObjectName(library: Library, originalName: string): string {
+  return `${library}${STAGING_NAME_DELIM}${randomUUID()}${STAGING_NAME_DELIM}${sanitizeFileName(originalName)}`
+}
+
+export function parseStagingObjectName(
+  name: string,
+): { library: Library; sanitizedOriginal: string } | null {
+  const parts = name.split(STAGING_NAME_DELIM)
+  if (parts.length < 3) return null
+  const library = parts[0]
+  if (!isLibrary(library)) return null
+  const sanitizedOriginal = parts.slice(2).join(STAGING_NAME_DELIM)
+  if (!sanitizedOriginal || sanitizedOriginal.includes('/') || sanitizedOriginal.includes('\\')) {
+    return null
+  }
+  return { library, sanitizedOriginal }
+}
+
+export async function putStagingObject(
+  name: string,
+  body: ReadableStream<Uint8Array> | Uint8Array | string,
+  options: { size?: number; contentType?: string } = {},
+): Promise<void> {
+  const config = getConfig()
+  const headers: Record<string, string> = {
+    AccessKey: config.apiKey,
+    'Content-Type': options.contentType ?? 'application/octet-stream',
+  }
+  const requestBody: BodyInit =
+    body instanceof Uint8Array
+      ? new Blob([body.slice()], { type: options.contentType ?? 'application/octet-stream' })
+      : body
+
+  const byteLength =
+    options.size ?? (body instanceof Uint8Array ? body.byteLength : undefined)
+  if (byteLength !== undefined) headers['Content-Length'] = String(byteLength)
+
+  const init: RequestInit & { duplex?: 'half' } = {
+    method: 'PUT',
+    headers,
+    body: requestBody,
+    cache: 'no-store',
+  }
+  if (typeof body !== 'string' && !(body instanceof Uint8Array)) init.duplex = 'half'
+
+  const response = await fetch(stagingObjectUrl(config, name), init)
+  if (!response.ok) {
+    throw new BunnyStorageError(
+      `Failed to stage "${name}": ${response.status} ${response.statusText}`,
+    )
+  }
+}
+
+export async function readStagingObject(
+  name: string,
+): Promise<{ body: ArrayBuffer; contentType: string }> {
+  const config = getConfig()
+  const response = await fetch(stagingObjectUrl(config, name), {
+    headers: { AccessKey: config.apiKey },
+    cache: 'no-store',
+  })
+  if (!response.ok) {
+    throw new BunnyStorageError(
+      `Failed to read staged "${name}": ${response.status} ${response.statusText}`,
+    )
+  }
+  return {
+    body: await response.arrayBuffer(),
+    contentType: response.headers.get('content-type') ?? 'application/octet-stream',
+  }
+}
+
+export async function deleteStagingObject(name: string): Promise<void> {
+  const config = getConfig()
+  const response = await fetch(stagingObjectUrl(config, name), {
+    method: 'DELETE',
+    headers: { AccessKey: config.apiKey },
+    cache: 'no-store',
+  })
+  if (!response.ok && response.status !== 404) {
+    throw new BunnyStorageError(
+      `Failed to delete staged "${name}": ${response.status} ${response.statusText}`,
     )
   }
 }

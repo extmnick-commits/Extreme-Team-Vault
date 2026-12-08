@@ -3,7 +3,6 @@ import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { AlertCircle, FolderCog } from 'lucide-react'
 import { isAdmin } from '@/app/lib/session'
-import { getBlobAccess } from '@/lib/blobAccess'
 import { getAdminVideos, syncVideoCategoryCollections } from '@/lib/bunnyStream'
 import { getLibrary } from '@/lib/bunnyStorage'
 import { LIBRARIES, LIBRARY_LABELS, groupOptions, isLibrary } from '@/lib/libraryTypes'
@@ -23,7 +22,7 @@ export const metadata: Metadata = {
   title: 'Manage Files | Extreme Team Vault',
 }
 
-// Large audio files are streamed from Vercel Blob to Bunny inside a server action.
+// Large admin uploads are buffered on the server before Bunny Storage finalize.
 export const maxDuration = 300
 
 const VIDEO_TAB = 'videos'
@@ -62,8 +61,6 @@ export default async function AdminFilesPage({
   const liveRoomSettings = isLive ? await readLiveRoomSettings({ fresh: true }) : null
   const envWherebyUrl = process.env.NEXT_PUBLIC_WHEREBY_URL
   const filesView = isVideos || isLive ? null : await getLibrary(library, { fresh: true })
-  const blobAccess = getBlobAccess()
-
   return (
     <div className="flex flex-col gap-8">
       <PageHeader
@@ -124,7 +121,6 @@ export default async function AdminFilesPage({
               view={videosView}
               customCategories={customVideoCategories}
               documentsView={documentsForVideos}
-              blobAccess={blobAccess}
               videoAttachments={videoResources.attachments}
             />
           )}
@@ -144,13 +140,11 @@ export default async function AdminFilesPage({
               key={`upload-${library}`}
               library={library}
               sections={groupOptions(filesView)}
-              blobAccess={blobAccess}
             />
             <FileManager
               key={`manager-${library}`}
               library={library}
               view={filesView}
-              blobAccess={blobAccess}
             />
           </>
         )

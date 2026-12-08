@@ -32,13 +32,12 @@ import {
   selectClass,
   useAction,
 } from './ui'
-import { useBlobUpload, validateFile } from './useBlobUpload'
+import { useBunnyUpload, validateFile } from './useBunnyUpload'
 
 export default function FileRow({
   library,
   file,
   groups,
-  blobAccess,
   selected,
   onToggleSelect,
   canMoveUp,
@@ -50,7 +49,6 @@ export default function FileRow({
   library: Library
   file: LibraryFile
   groups: GroupOption[]
-  blobAccess: 'public' | 'private'
   selected: boolean
   onToggleSelect: () => void
   canMoveUp: boolean
@@ -65,7 +63,7 @@ export default function FileRow({
   const [replaceProgress, setReplaceProgress] = useState<number | null>(null)
   const replaceInput = useRef<HTMLInputElement>(null)
   const { pending, error, setError, run } = useAction()
-  const uploadBlob = useBlobUpload(library, blobAccess)
+  const uploadToStaging = useBunnyUpload(library)
 
   const {
     attributes,
@@ -90,11 +88,11 @@ export default function FileRow({
     setError(null)
     setReplaceProgress(0)
     try {
-      const blobUrl = await uploadBlob(next, setReplaceProgress)
+      const stagingName = await uploadToStaging(next, setReplaceProgress)
       const result = await replaceFile({
         library,
         name: file.name,
-        blobUrl,
+        stagingName,
         originalName: next.name,
       })
       if (!result.ok) {

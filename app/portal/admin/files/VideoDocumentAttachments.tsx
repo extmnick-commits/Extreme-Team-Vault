@@ -12,22 +12,20 @@ import {
   attachVideoDocumentAction,
   detachVideoDocumentAction,
 } from './videoResourceActions'
-import { useBlobUpload, validateFile } from './useBlobUpload'
+import { useBunnyUpload, validateFile } from './useBunnyUpload'
 import { ErrorText, ghostButtonClass, inputClass, primaryButtonClass, selectClass, useAction } from './ui'
 
 export default function VideoDocumentAttachments({
   videoId,
   attachments,
   documentsView,
-  blobAccess,
 }: {
   videoId: string
   attachments: VideoAttachmentEntry[]
   documentsView: LibraryView
-  blobAccess: 'public' | 'private'
 }) {
   const router = useRouter()
-  const uploadBlob = useBlobUpload('documents', blobAccess)
+  const uploadToStaging = useBunnyUpload('documents')
   const fileInputRef = useRef<HTMLInputElement>(null)
   const { pending, error, run, setError } = useAction()
   const [selectedDocument, setSelectedDocument] = useState('')
@@ -94,10 +92,10 @@ export default function VideoDocumentAttachments({
     setUploading(true)
     setError(null)
     try {
-      const blobUrl = await uploadBlob(file)
+      const stagingName = await uploadToStaging(file)
       const result = await finalizeUpload({
         library: 'documents',
-        blobUrl,
+        stagingName,
         originalName: file.name,
         title: file.name.replace(/\.pdf$/i, ''),
         sectionId: null,

@@ -1,51 +1,67 @@
 import { NextResponse } from 'next/server'
-import { handleUpload, type HandleUploadBody } from '@vercel/blob/client'
 import { isAdmin } from '@/app/lib/session'
 import {
+  createStagingObjectName,
+  putStagingObject,
+} from '@/lib/bunnyStorage'
+import {
   ALLOWED_CONTENT_TYPES,
-  BLOB_STAGING_PREFIX,
   MAX_UPLOAD_BYTES,
   isLibrary,
 } from '@/lib/libraryTypes'
 
+function contentTypeFor(file: File): string {
+  if (file.type) return file.type
+  const ext = file.name.split('.').pop()?.toLowerCase() ?? ''
+  if (ext === 'pdf') return 'application/pdf'
+  if (ext === 'mp3') return 'audio/mpeg'
+  if (ext === 'm4a') return 'audio/mp4'
+  if (ext === 'wav') return 'audio/wav'
+  return 'application/octet-stream'
+}
+
 export async function POST(request: Request): Promise<NextResponse> {
-  const body = (await request.json()) as HandleUploadBody
-
-  // Only token requests are accepted; completion is handled by finalizeUpload.
-  if (body.type !== 'blob.generate-client-token') {
-    return NextResponse.json({ error: 'Unsupported event' }, { status: 400 })
-  }
-
   if (!(await isAdmin())) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 
+  let formData: FormData
   try {
-    const result = await handleUpload({
-      body,
-      request,
-      onBeforeGenerateToken: async (pathname, clientPayload) => {
-        const payload: unknown = clientPayload ? JSON.parse(clientPayload) : null
-        const library =
-          typeof payload === 'object' && payload !== null
-            ? (payload as { library?: unknown }).library
-            : undefined
+    formData = await request.formData()
+  } catch {
+    return NextResponse.json({ error: 'Invalid upload body.' }, { status: 400 })
+  }
 
-        if (!isLibrary(library)) throw new Error('Invalid library')
-        if (!pathname.startsWith(BLOB_STAGING_PREFIX)) throw new Error('Invalid path')
+  const libraryRaw = formData.get('library')
+  const file = formData.get('file')
+  if (!isLibrary(libraryRaw) || !(file instanceof File) || file.size === 0) {
+    return NextResponse.json({ error: 'Invalid upload.' }, { status: 400 })
+  }
 
-        return {
-          allowedContentTypes: ALLOWED_CONTENT_TYPES[library],
-          maximumSizeInBytes: MAX_UPLOAD_BYTES,
-          addRandomSuffix: true,
-        }
-      },
+  const library = libraryRaw
+  if (file.size > MAX_UPLOAD_BYTES) {
+    return NextResponse.json({ error: 'File is larger than 500 MB.' }, { status: 400 })
+  }
+
+  const contentType = contentTypeFor(file)
+  if (!ALLOWED_CONTENT_TYPES[library].includes(contentType)) {
+    return NextResponse.json({ error: 'File type is not allowed for this library.' }, { status: 400 })
+  }
+
+  const stagingName = createStagingObjectName(library, file.name)
+
+  try {
+    const bytes = new Uint8Array(await file.arrayBuffer())
+    await putStagingObject(stagingName, bytes, {
+      size: file.size,
+      contentType,
     })
-    return NextResponse.json(result)
+    return NextResponse.json({ stagingName })
   } catch (error) {
+    console.error('[admin/upload]', error)
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : 'Upload failed' },
-      { status: 400 },
+      { error: error instanceof Error ? error.message : 'Upload failed.' },
+      { status: 500 },
     )
   }
 }

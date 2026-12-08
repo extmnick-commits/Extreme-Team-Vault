@@ -45,7 +45,6 @@ import {
 
 export type ManagerContextValue = {
   library: Library
-  blobAccess: 'public' | 'private'
   model: OrderModel
   files: Map<string, LibraryFile>
   groups: Map<string, LibraryGroup>
@@ -72,7 +71,7 @@ function useManager(): ManagerContextValue {
 // ---------------------------------------------------------------------------
 
 export function FileList({ container, emptyText }: { container: string; emptyText: string }) {
-  const { library, blobAccess, model, files, groupOptions, selected, toggleSelected, moveFileBy, reordering } =
+  const { library, model, files, groupOptions, selected, toggleSelected, moveFileBy, reordering } =
     useManager()
   const names = model.files[container] ?? []
   const { setNodeRef, isOver } = useDroppable({ id: dndId('files', container) })
@@ -97,7 +96,6 @@ export function FileList({ container, emptyText }: { container: string; emptyTex
               library={library}
               file={file}
               groups={groupOptions}
-              blobAccess={blobAccess}
               selected={selected.has(name)}
               onToggleSelect={() => toggleSelected([name], !selected.has(name))}
               canMoveUp={index > 0}

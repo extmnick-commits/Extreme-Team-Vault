@@ -69,11 +69,9 @@ function sectionList(model: OrderModel, parentId: string | null): string[] {
 export default function FileManager({
   library,
   view,
-  blobAccess,
 }: {
   library: Library
   view: LibraryView
-  blobAccess: 'public' | 'private'
 }) {
   const [prevView, setPrevView] = useState(view)
   const [model, setModel] = useState(() => modelFromView(view))
@@ -282,7 +280,6 @@ export default function FileManager({
 
   const context: ManagerContextValue = {
     library,
-    blobAccess,
     model,
     files,
     groups,
